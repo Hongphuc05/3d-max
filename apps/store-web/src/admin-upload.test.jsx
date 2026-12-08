@@ -99,3 +99,13 @@ test('existing pictures wait for confirmation; collisions and invalid images are
   assert.deepEqual(uploads.filter((u) => u.replace).map((u) => u.filename).sort(), ['dup1.jpg', 'dup2.jpg']);
   assert.equal(uploads.length, 6);
 });
+
+test('folder guide shows the expected tree per content domain', async () => {
+  await mount();
+  const guide = () => container.querySelector('details');
+  assert.match(guide().textContent, /Cấu trúc folder preview đúng/);
+  assert.match(guide().querySelector('pre').textContent, /^3DMODELS\//);
+  assert.match(guide().textContent, /Tên ảnh = tên file zip/);
+  await act(async () => root.render(<AdminUpload contentDomain="3dscenes" categories={cats} />));
+  assert.match(guide().querySelector('pre').textContent, /^3DSCENES\//);
+});

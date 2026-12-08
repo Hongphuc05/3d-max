@@ -21,6 +21,26 @@ export function planItems(files, forcedCategory) {
   return { items, skipped };
 }
 
+// Huong dan khop voi validatePreviewFolder (client) va normalizeStem (server).
+export function FolderGuide({ contentDomain = '3dmodels' }) {
+  const scenes = contentDomain === '3dscenes';
+  const root = scenes ? '3DSCENES' : '3DMODELS';
+  const tree = scenes
+    ? `${root}/\n├── Phòng khách/\n│   ├── Living Room 01.jpg\n│   └── Living Room 02.png\n└── Phòng ngủ/\n    └── Hiện đại/\n        └── Bedroom 05.webp`
+    : `${root}/\n├── Sofa/\n│   ├── Sofa Milano.jpg\n│   └── Sofa Roma.png\n└── Đèn/\n    └── Đèn trần/\n        └── Lamp 01.webp`;
+  return <details className="rounded-md border border-line bg-base p-3 text-xs">
+    <summary className="cursor-pointer font-bold">Cấu trúc folder preview đúng</summary>
+    <pre className="mt-2 overflow-x-auto font-mono leading-5 text-fg">{tree}</pre>
+    <ul className="mt-2 list-inside list-disc space-y-1 text-mute">
+      <li>Chọn đúng thư mục gốc tên <b className="text-fg">{root}</b>{scenes ? '' : ' (hoặc 3dsmood)'}, không chọn thư mục con.</li>
+      <li>Thư mục con phải trùng tên và cấp với cây danh mục đã quét từ Drive (không phân biệt hoa thường).</li>
+      <li>Tên ảnh = tên file zip trên Drive, chỉ khác đuôi (Sofa Milano.zip ↔ Sofa Milano.jpg) để ghép đúng model.</li>
+      <li>Chỉ nhận JPG, JPEG, PNG, WEBP, tối đa 15 MB/ảnh; {scenes ? 'không trùng tên trong cùng danh mục' : 'không trùng tên trong toàn bộ folder'}.</li>
+      <li>Có 1 file sai thì cả lần tải bị từ chối, chưa ảnh nào được gửi.</li>
+    </ul>
+  </details>;
+}
+
 export default function AdminUpload({ contentDomain = '3dmodels', categories = [], categoriesLoading = false, selectedCategory, onChanged }) {
   const [run, setRun] = useState(null);
   const [validation, setValidation] = useState(null);
@@ -98,6 +118,8 @@ export default function AdminUpload({ contentDomain = '3dmodels', categories = [
       </label> : <span className="text-xs text-mute">Chọn một danh mục để thêm ảnh trực tiếp.</span>}
       {selectedCategory && <span className="text-xs text-mute">Ảnh mới sẽ vào {selectedCategory.fullPath}.</span>}
     </div>
+
+    <FolderGuide contentDomain={contentDomain} />
 
     {categoriesLoading && <p role="status" className="text-xs text-mute">Đang tải danh mục để kiểm tra cấu trúc folder…</p>}
     {!categoriesLoading && categories.length === 0 && <p role="status" className="text-xs text-warn">Chưa có danh mục để đối chiếu folder. Hãy quét đồng bộ Drive trước.</p>}
