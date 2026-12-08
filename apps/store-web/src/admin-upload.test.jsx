@@ -100,12 +100,13 @@ test('existing pictures wait for confirmation; collisions and invalid images are
   assert.equal(uploads.length, 6);
 });
 
-test('folder guide shows the expected tree per content domain', async () => {
+test('folder guide draws the real category tree per content domain', async () => {
   await mount();
-  const guide = () => container.querySelector('details');
-  assert.match(guide().textContent, /Cấu trúc folder preview đúng/);
-  assert.match(guide().querySelector('pre').textContent, /^3DMODELS\//);
-  assert.match(guide().textContent, /Tên ảnh = tên file zip/);
-  await act(async () => root.render(<AdminUpload contentDomain="3dscenes" categories={cats} />));
-  assert.match(guide().querySelector('pre').textContent, /^3DSCENES\//);
+  const pre = () => container.querySelector('details pre').textContent;
+  assert.equal(pre(), '3DMODELS/\n└── Furniture/\n    └── Desk/\n        └── <Tên file zip>.jpg');
+  assert.match(container.querySelector('details').textContent, /Tên ảnh = tên file zip/);
+  await act(async () => root.render(<AdminUpload contentDomain="3dscenes" categories={[{ id: 's1', parentId: null, name: 'Living', fullPath: 'Living' }, { id: 's2', parentId: null, name: 'Bath', fullPath: 'Bath' }]} />));
+  assert.equal(pre(), '3DSCENES/\n├── Bath/\n│   └── <Tên file zip>.jpg\n└── Living/');
+  await act(async () => root.render(<AdminUpload categories={[]} />));
+  assert.equal(container.querySelector('details pre'), null);
 });

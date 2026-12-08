@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import * as api from './api.js';
 import { adminError, primary, secondary } from './AdminShared.jsx';
-import { validatePreviewFolder } from './admin-models-utils.js';
+import { buildAdminCategoryTree, validatePreviewFolder } from './admin-models-utils.js';
 
 const IMAGE = /\.(jpe?g|png|webp)$/i;
 const CONCURRENCY = 2;
@@ -21,20 +21,33 @@ export function planItems(files, forcedCategory) {
   return { items, skipped };
 }
 
-// Huong dan khop voi validatePreviewFolder (client) va normalizeStem (server).
-export function FolderGuide({ contentDomain = '3dmodels' }) {
+// Huong dan khop voi validatePreviewFolder (client) va normalizeStem (server); cay lay tu danh muc that.
+export function folderTree(root, categories) {
+  const lines = [`${root}/`];
+  let sample = false;
+  const walk = (nodes, prefix) => nodes.forEach((node, i) => {
+    const last = i === nodes.length - 1;
+    lines.push(`${prefix}${last ? '└── ' : '├── '}${node.name}/`);
+    const inner = prefix + (last ? '    ' : '│   ');
+    if (node.children.length) walk(node.children, inner);
+    else if (!sample) { sample = true; lines.push(`${inner}└── <Tên file zip>.jpg`); }
+  });
+  walk(buildAdminCategoryTree(categories), '');
+  return lines.join('\n');
+}
+
+export function FolderGuide({ contentDomain = '3dmodels', categories = [] }) {
   const scenes = contentDomain === '3dscenes';
   const root = scenes ? '3DSCENES' : '3DMODELS';
-  const tree = scenes
-    ? `${root}/\n├── Phòng khách/\n│   ├── Living Room 01.jpg\n│   └── Living Room 02.png\n└── Phòng ngủ/\n    └── Hiện đại/\n        └── Bedroom 05.webp`
-    : `${root}/\n├── Sofa/\n│   ├── Sofa Milano.jpg\n│   └── Sofa Roma.png\n└── Đèn/\n    └── Đèn trần/\n        └── Lamp 01.webp`;
   return <details className="rounded-md border border-line bg-base p-3 text-xs">
     <summary className="cursor-pointer font-bold">Cấu trúc folder preview đúng</summary>
-    <pre className="mt-2 overflow-x-auto font-mono leading-5 text-fg">{tree}</pre>
+    {categories.length > 0
+      ? <pre className="mt-2 max-h-72 overflow-auto font-mono leading-5 text-fg">{folderTree(root, categories)}</pre>
+      : <p className="mt-2 text-mute">Chưa có danh mục. Quét đồng bộ Drive để thấy cây thư mục cần tạo.</p>}
     <ul className="mt-2 list-inside list-disc space-y-1 text-mute">
+      <li>Cây trên là danh mục hiện có ({categories.length}); tên và cấp thư mục phải giống hệt (không phân biệt hoa thường). Không cần tạo đủ mọi thư mục, chỉ cần những thư mục có ảnh.</li>
       <li>Chọn đúng thư mục gốc tên <b className="text-fg">{root}</b>{scenes ? '' : ' (hoặc 3dsmood)'}, không chọn thư mục con.</li>
-      <li>Thư mục con phải trùng tên và cấp với cây danh mục đã quét từ Drive (không phân biệt hoa thường).</li>
-      <li>Tên ảnh = tên file zip trên Drive, chỉ khác đuôi (Sofa Milano.zip ↔ Sofa Milano.jpg) để ghép đúng model.</li>
+      <li>Ảnh đặt trong thư mục danh mục của model. Tên ảnh = tên file zip trên Drive, chỉ khác đuôi (Sofa Milano.zip ↔ Sofa Milano.jpg) để ghép đúng model.</li>
       <li>Chỉ nhận JPG, JPEG, PNG, WEBP, tối đa 15 MB/ảnh; {scenes ? 'không trùng tên trong cùng danh mục' : 'không trùng tên trong toàn bộ folder'}.</li>
       <li>Có 1 file sai thì cả lần tải bị từ chối, chưa ảnh nào được gửi.</li>
     </ul>
@@ -119,7 +132,7 @@ export default function AdminUpload({ contentDomain = '3dmodels', categories = [
       {selectedCategory && <span className="text-xs text-mute">Ảnh mới sẽ vào {selectedCategory.fullPath}.</span>}
     </div>
 
-    <FolderGuide contentDomain={contentDomain} />
+    <FolderGuide contentDomain={contentDomain} categories={categories} />
 
     {categoriesLoading && <p role="status" className="text-xs text-mute">Đang tải danh mục để kiểm tra cấu trúc folder…</p>}
     {!categoriesLoading && categories.length === 0 && <p role="status" className="text-xs text-warn">Chưa có danh mục để đối chiếu folder. Hãy quét đồng bộ Drive trước.</p>}
