@@ -63,21 +63,31 @@ export function FavoriteHeart({ p, ctx, className = '', reveal = false }) {
   );
 }
 
-// Popup anh lon khi re chuot vao anh the (nhu ban cu, to hon 25%: 440 -> 550px). Scene (anh ngang) dung khung ngang 4:3,
-// anh lap day khung nen khong con 2 dai trang. Dat canh the, lat trai/phai cho vua cua so, khong chan chuot.
+// Popup anh lon khi re chuot vao anh the (nhu ban cu, to hon 25%: 440 -> 550px). Scene: khung theo dung ti le anh that
+// (doc naturalWidth/Height khi anh tai xong), toi da 720px moi chieu va vua cua so; truoc khi biet ti le thi an popup.
+// Dat canh the, lat trai/phai cho vua cua so, khong chan chuot.
 const POPUP = 550, SCENE_POPUP = 720;
 function HoverPreview({ p, anchor, scene }) {
   const [failed, setFailed] = useState(false);
+  const [natural, setNatural] = useState(null);
   const src = p.image || p.thumb;
   if (!anchor || !src || failed) return null;
-  const vw = window.innerWidth, vh = window.innerHeight, ratio = scene ? 3 / 4 : 1;
-  const width = Math.max(120, Math.min(scene ? SCENE_POPUP : POPUP, vw - 16, (vh - 16) / ratio));
-  const height = width * ratio;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  let width, height;
+  if (scene) {
+    const [nw, nh] = natural ?? [4, 3];
+    const scale = Math.min(SCENE_POPUP / Math.max(nw, nh), (vw - 16) / nw, (vh - 16) / nh);
+    width = Math.max(120, nw * scale); height = nh * (width / nw);
+  } else {
+    width = Math.max(120, Math.min(POPUP, vw - 16, vh - 16)); height = width;
+  }
   const left = anchor.right + 8 + width <= vw - 8 ? anchor.right + 8 : Math.max(8, anchor.left - 8 - width);
   const top = Math.min(Math.max(8, anchor.top + anchor.height / 2 - height / 2), Math.max(8, vh - height - 8));
+  const measure = (img) => { if (img?.naturalWidth && img.naturalHeight) setNatural((n) => (n && n[0] === img.naturalWidth && n[1] === img.naturalHeight ? n : [img.naturalWidth, img.naturalHeight])); };
   return createPortal(
-    <div data-testid="hover-preview" className={`pointer-events-none fixed z-50 overflow-hidden rounded-lg border border-white/60 shadow-2xl ${scene ? 'bg-black' : 'bg-white'}`} style={{ left, top, width, height }}>
-      <img src={src} alt="" onError={() => setFailed(true)} className={`size-full ${scene ? 'object-cover' : 'object-contain'}`} />
+    <div data-testid="hover-preview" className={`pointer-events-none fixed z-50 overflow-hidden rounded-lg border border-white/60 shadow-2xl ${scene ? 'bg-black' : 'bg-white'}`}
+      style={{ left, top, width, height, visibility: scene && !natural ? 'hidden' : undefined }}>
+      <img ref={scene ? (img) => img?.complete && measure(img) : undefined} src={src} alt="" onLoad={scene ? (e) => measure(e.currentTarget) : undefined} onError={() => setFailed(true)} className="size-full object-contain" />
     </div>, document.body);
 }
 

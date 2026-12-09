@@ -411,6 +411,17 @@ test('card: hovering the image shows a 550px side popup (25% larger than before)
   assert.match(host.querySelector('img').className, /object-contain/, 'Models keep contain');
   await render(product({ contentDomain: '3dscenes' }));
   assert.match(host.querySelector('img').className, /object-cover/, 'Scenes fill the square');
+  await act(async () => { fire(imageButton(), 'mouseover'); await flush(); });
+  const scenePopup = document.querySelector('[data-testid="hover-preview"]');
+  assert.equal(scenePopup.style.visibility, 'hidden', 'scene popup waits for the real image size');
+  const big = scenePopup.querySelector('img');
+  Object.defineProperty(big, 'naturalWidth', { value: 1000 }); Object.defineProperty(big, 'naturalHeight', { value: 1500 });
+  await act(async () => { big.dispatchEvent(new dom.window.Event('load')); await flush(); });
+  const w = parseFloat(scenePopup.style.width), h = parseFloat(scenePopup.style.height);
+  assert.equal(scenePopup.style.visibility, '', 'shown once measured');
+  assert.ok(Math.abs(w / h - 1000 / 1500) < 0.01, `popup keeps the image ratio (${w}x${h})`);
+  assert.ok(Math.max(w, h) <= 720, 'at most 720px on the long side');
+  await act(async () => { fire(imageButton(), 'mouseout'); await flush(); });
   await act(() => root.unmount()); host.remove();
 });
 
@@ -419,7 +430,7 @@ test('sort offers Mới nhất and Cũ nhất next to the old orders; models wit
   const root = await mount();
   const select = document.querySelector('select');
   assert.deepEqual([...select.options].map((o) => o.textContent), ['Tên A → Z', 'Mới nhất', 'Cũ nhất'], 'size sorts removed');
-  assert.equal(select.value, 'name', 'the default is still A → Z');
+  assert.equal(select.value, 'newest', 'the default is Mới nhất');
   const order = () => [...document.querySelectorAll('.group')].map((c) => c.querySelector('.truncate').textContent);
   const choose = async (value) => { await act(async () => { Object.getOwnPropertyDescriptor(dom.window.HTMLSelectElement.prototype, 'value').set.call(select, value); select.dispatchEvent(new dom.window.Event('change', { bubbles: true })); await flush(); }); };
   await choose('newest'); assert.deepEqual(order(), ['Bed One', 'Sofa One', 'Sofa Two']);

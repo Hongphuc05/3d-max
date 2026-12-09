@@ -53,7 +53,7 @@ export function createSyncJobsRouter({ pool, pollMs = 2000, maxStreams = 5 }) {
           count(*) filter (where m.primary_file_id is not null and not has_preview)::int as archive_only_count
           from models m
           left join model_files f on f.id = m.primary_file_id
-          cross join lateral (select exists (select 1 from model_previews p where p.model_id = m.id and p.is_primary and p.variant = 'sm') as has_preview) preview_state where m.content_domain=$1`, [domain]),
+          cross join lateral (select exists (select 1 from model_previews p where p.model_id = m.id and p.is_primary and p.variant = 'sm') as has_preview) preview_state where m.content_domain=$1 and m.missing_scans = 0`, [domain]),
         pool.query("select count(*)::int n from review_items where source_id = $1 and status = 'OPEN' and content_domain=$2", [sourceId, domain]),
       ]);
       res.json({

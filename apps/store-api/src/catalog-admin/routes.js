@@ -61,7 +61,8 @@ const BASE = `select m.id, m.name, m.category_id, m.content_domain, array(select
     ${HAS_ARCHIVE_SQL} as has_archive, ${HAS_PREVIEW_SQL} as has_preview,
     ${MISMATCH_SQL} as mismatch
   from models m join categories c on c.id = m.category_id
-  left join model_previews p on p.model_id = m.id and p.variant = 'sm' and p.is_primary`;
+  left join model_previews p on p.model_id = m.id and p.variant = 'sm' and p.is_primary
+  where m.missing_scans = 0`; // guong cua Drive: model da mat o lan quet FULL thi khong hien
 const modelView = (r) => ({ id: r.id, name: r.name, contentDomain: r.content_domain, categoryId: r.category_id, categoryIds: r.category_ids, categoryPath: r.full_path, status: r.status,
   state: r.has_preview ? (r.has_archive ? 'FULL' : 'PREVIEW_ONLY') : 'ARCHIVE_ONLY', categoryMismatch: r.mismatch,
   nameOverridden: r.name_overridden, updatedAt: r.updated_at, thumbUrl: r.thumb_path ? previewUrl(r.thumb_path, r.content_domain) : null });
@@ -149,7 +150,7 @@ export function createCatalogAdminRouter({ pool, guards = [], rateLimit, envDefa
       const domain = contentDomain(req.query.contentDomain);
       const rows = (await pool.query(
         `select c.id, c.parent_id, c.name, c.full_path,
-           array(select mc.model_id from model_categories mc where mc.category_id=c.id order by mc.model_id) as model_ids
+           array(select mc.model_id from model_categories mc join models m on m.id = mc.model_id and m.missing_scans = 0 where mc.category_id=c.id order by mc.model_id) as model_ids
            from categories c where c.content_domain=$1 order by c.full_path`, [domain])).rows;
       const children = new Map();
       for (const row of rows) (children.get(row.parent_id) ?? children.set(row.parent_id, []).get(row.parent_id)).push(row.id);

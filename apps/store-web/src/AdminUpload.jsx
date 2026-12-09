@@ -6,7 +6,7 @@ import { buildAdminCategoryTree, validatePreviewFolder } from './admin-models-ut
 
 const IMAGE = /\.(jpe?g|png|webp)$/i;
 const CONCURRENCY = 2;
-const RESULT = { FULL: 'Đã ghép (đủ ảnh + zip)', PREVIEW_ONLY: 'Thiếu zip', EXISTS: 'Đã có ảnh — chờ xác nhận thay', COLLISION: 'Trùng tên ở danh mục khác (đã đưa vào Cần duyệt)' };
+const RESULT = { FULL: 'Đã ghép (đủ ảnh + zip)', PREVIEW_ONLY: 'Thiếu zip', EXISTS: 'Đã có ảnh — bỏ qua', COLLISION: 'Trùng tên ở danh mục khác (đã đưa vào Cần duyệt)' };
 
 export function planItems(files, forcedCategory) {
   const items = [], skipped = [];
@@ -45,8 +45,8 @@ export function FolderGuide({ contentDomain = '3dmodels', categories = [] }) {
       ? <pre className="mt-2 max-h-72 overflow-auto font-mono leading-5 text-fg">{folderTree(root, categories)}</pre>
       : <p className="mt-2 text-mute">Chưa có danh mục. Quét đồng bộ Drive để thấy cây thư mục cần tạo.</p>}
     <ul className="mt-2 list-inside list-disc space-y-1 text-mute">
-      <li>Cây trên là danh mục hiện có ({categories.length}); tên và cấp thư mục phải giống hệt (không phân biệt hoa thường). Không cần tạo đủ mọi thư mục, chỉ cần những thư mục có ảnh.</li>
-      <li>Chọn đúng thư mục gốc tên <b className="text-fg">{root}</b>{scenes ? '' : ' (hoặc 3dsmood)'}, không chọn thư mục con.</li>
+      <li>Cây trên là danh mục hiện có ({categories.length}); tên và cấp thư mục phải giống hệt (không phân biệt hoa thường). Không cần tạo đủ mọi thư mục, chỉ cần những thư mục có ảnh, nhưng <b className="text-fg">phải giữ đủ các thư mục cha từ gốc xuống</b> (Đèn/Đèn trần/ảnh.jpg, không được bỏ Đèn/).</li>
+      <li>Chọn đúng thư mục gốc tên <b className="text-fg">{root}</b>{scenes ? '' : ' (hoặc 3dsmood)'} khi bấm “Tải folder preview”, kể cả khi chỉ upload vài thư mục; không chọn thẳng thư mục con. Chỉ cần 1 danh mục: chọn danh mục ở cây bên trái rồi bấm “Thêm ảnh preview”.</li>
       <li>Ảnh đặt trong thư mục danh mục của model. Tên ảnh = tên file zip trên Drive, chỉ khác đuôi (Sofa Milano.zip ↔ Sofa Milano.jpg) để ghép đúng model.</li>
       <li>Chỉ nhận JPG, JPEG, PNG, WEBP, tối đa 15 MB/ảnh; {scenes ? 'không trùng tên trong cùng danh mục' : 'không trùng tên trong toàn bộ folder'}.</li>
       <li>Có 1 file sai thì cả lần tải bị từ chối, chưa ảnh nào được gửi.</li>
@@ -61,7 +61,7 @@ export default function AdminUpload({ contentDomain = '3dmodels', categories = [
   const selectedPath = selectedCategory?.fullPath?.split(' / ').join('/') ?? '';
   const busy = Boolean(run?.busy);
 
-  async function start(items, skipped = [], ignored = [], replace = false) {
+  async function start(items, skipped = [], ignored = []) {
     setValidation(null);
     rows.current = items.map((it) => ({ ...it, name: it.file.name, status: 'wait', message: '' }));
     setRun({ rows: [...rows.current], done: 0, total: items.length, busy: true, skipped, ignored });
@@ -72,7 +72,7 @@ export default function AdminUpload({ contentDomain = '3dmodels', categories = [
         const row = rows.current[next++];
         row.status = 'busy'; flush(true);
         try {
-          const result = await api.adminUploadPreview(row.category, row.file, { replace, contentDomain });
+          const result = await api.adminUploadPreview(row.category, row.file, { contentDomain });
           row.status = 'ok'; row.message = `${RESULT[result.state] || 'Đã tải lên'}${result.mismatch ? ' · lệch danh mục' : ''}`;
         } catch (error) {
           if (error.code === 'PREVIEW_EXISTS') { row.status = 'exists'; row.message = RESULT.EXISTS; }
@@ -111,10 +111,6 @@ export default function AdminUpload({ contentDomain = '3dmodels', categories = [
     start(result.items, [], result.ignored);
   };
 
-  const replaceAll = () => {
-    const again = rows.current.filter((row) => row.status === 'exists').map(({ file, category }) => ({ file, category }));
-    if (again.length) start(again, [], run?.ignored ?? [], true);
-  };
   const exists = run ? run.rows.filter((row) => row.status === 'exists') : [];
   const failed = run ? run.rows.filter((row) => row.status === 'error') : [];
   const percent = run?.total ? Math.round((run.done / run.total) * 100) : 0;
@@ -151,9 +147,7 @@ export default function AdminUpload({ contentDomain = '3dmodels', categories = [
       {!run.busy && failed.length > 0 && <button className={secondary} onClick={() => start(failed.map(({ file, category }) => ({ file, category })))}>
         Thử lại {failed.length} ảnh lỗi
       </button>}
-      {!run.busy && exists.length > 0 && <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span>{exists.length} ảnh đã có sẵn. Thay bằng ảnh mới?</span><button className={primary} onClick={replaceAll}>Thay {exists.length} ảnh</button>
-      </div>}
+      {!run.busy && exists.length > 0 && <p className="text-xs text-mute">Bỏ qua {exists.length} ảnh đã có sẵn (giữ ảnh cũ).</p>}
       <ul className="max-h-48 space-y-1 overflow-y-auto text-xs">
         {run.rows.map((row, i) => <li key={`${row.name}-${i}`} data-status={row.status} className={row.status === 'error' || row.status === 'collision' ? 'text-danger' : 'text-mute'}>
           {row.name} — {row.status === 'wait' ? 'chờ' : row.status === 'busy' ? 'đang tải…' : row.message}

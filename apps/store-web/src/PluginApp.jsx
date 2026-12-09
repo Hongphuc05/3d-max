@@ -124,7 +124,7 @@ export default function PluginApp({ orderPollMs }) {
   const [contentDomain, setContentDomain] = useState("3dmodels");
   const [subs, setSubs] = useState(() => new Set());
   const [text, setText] = useState('');
-  const [sort, setSort] = useState('name');
+  const [sort, setSort] = useState('newest'); // mac dinh: model moi nhat len dau
   const [page, setPage] = useState(1);
   const [tab, setTab] = useState('online');
   const [activeId, setActiveId] = useState(null);

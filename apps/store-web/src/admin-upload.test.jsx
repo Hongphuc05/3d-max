@@ -88,16 +88,13 @@ test('folder validation rejects mismatched roots and categories without uploadin
   assert.match(container.textContent, /thư mục gốc phải tên là 3dsmood/);
 });
 
-test('existing pictures wait for confirmation; collisions and invalid images are reported; confirming re-sends with replace=1 only the existing ones', async () => {
+test('existing pictures are skipped without asking and never re-sent; collisions and invalid images are reported', async () => {
   await mount();
   await choose(container.querySelector('input[name="uploadFiles"]'), [img('dup1.jpg'), img('dup2.jpg'), img('clash.jpg'), img('bad.jpg')]);
-  assert.match(container.textContent, /2 ảnh đã có sẵn/); assert.match(container.textContent, /Trùng tên ở danh mục khác/); assert.match(container.textContent, /Không đọc được ảnh/);
-  assert.equal(uploads.filter((u) => u.replace).length, 0);
-  const btn = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Thay 2 ảnh');
-  await act(async () => btn.click());
-  for (let i = 0; i < 20; i++) await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
-  assert.deepEqual(uploads.filter((u) => u.replace).map((u) => u.filename).sort(), ['dup1.jpg', 'dup2.jpg']);
-  assert.equal(uploads.length, 6);
+  assert.match(container.textContent, /Bỏ qua 2 ảnh đã có sẵn/); assert.match(container.textContent, /Trùng tên ở danh mục khác/); assert.match(container.textContent, /Không đọc được ảnh/);
+  assert.equal([...container.querySelectorAll('button')].some((b) => /^Thay/.test(b.textContent)), false, 'no replace prompt');
+  for (let i = 0; i < 10; i++) await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+  assert.equal(uploads.length, 4); assert.equal(uploads.filter((u) => u.replace).length, 0);
 });
 
 test('folder guide draws the real category tree per content domain', async () => {

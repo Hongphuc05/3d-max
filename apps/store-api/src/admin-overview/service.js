@@ -26,7 +26,7 @@ export function createOverviewService({ pool, env = process.env, fetchImpl = fet
       pool.query(`select count(*) filter (where status = 'AWAITING_OWNER')::int awaiting, count(*) filter (where status = 'PENDING_PAYMENT')::int pending from purchase_orders`),
       pool.query(`select (select count(distinct device_id) from entitlements where revoked_at is null)::int active,
         (select count(*) from devices where first_seen_at > now() - interval '7 days')::int new7`),
-      pool.query("select count(*)::int n from models where status = 'PUBLISHED'"),
+      pool.query("select count(*)::int n from models where status = 'PUBLISHED' and missing_scans = 0"),
       pool.query('select status, finished_at, error_code from drive_sync_jobs where finished_at is not null order by finished_at desc limit 1'),
     ]);
     const s = sync.rows[0];

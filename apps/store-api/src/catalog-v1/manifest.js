@@ -27,13 +27,13 @@ export async function buildManifest(db) {
     `select m.id, m.name, m.category_id, m.content_domain, array(select mc.category_id from model_categories mc where mc.model_id=m.id order by mc.category_id) as category_ids, coalesce(f.size_bytes, 0) as size_bytes, f.file_type, i.modified_time as modified_at
        from models m join model_files f on f.id = m.primary_file_id
        left join drive_inventory i on i.source_id = f.source_id and i.drive_file_id = f.drive_file_id and i.content_domain = m.content_domain -- ngay sua file tren Drive (sap xep Moi nhat/Cu nhat)
-      where m.status = 'PUBLISHED'
+      where m.status = 'PUBLISHED' and m.missing_scans = 0 -- da mat tren Drive: khong ban nua
         and exists (select 1 from model_previews pp where pp.model_id = m.id and pp.is_primary and pp.variant = 'sm') -- D29: chi model DU anh + file nen
       order by m.id`)).rows;
   const previews = (await db.query(
     `select m.content_domain, p.model_id, p.variant, p.local_path, p.sha256, p.version, p.file_size, p.width, p.height
        from model_previews p join models m on m.id = p.model_id
-      where m.status = 'PUBLISHED' and m.primary_file_id is not null and p.is_primary order by p.model_id, p.variant`)).rows;
+      where m.status = 'PUBLISHED' and m.missing_scans = 0 and m.primary_file_id is not null and p.is_primary order by p.model_id, p.variant`)).rows;
 
   // modelCount tinh ca danh muc con: danh muc cha hien so model cua ca nhanh. Danh muc rong (0 model) van tra ve de plugin hien du cay thu muc goc.
   const own = new Map();

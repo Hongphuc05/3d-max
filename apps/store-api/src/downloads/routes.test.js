@@ -180,7 +180,9 @@ test('model not offerable: unpublished/hidden, no main file, missing/errored fil
     review: [await mkModel({ status: 'NEEDS_REVIEW' }), 'MODEL_NOT_AVAILABLE'], noPrimary: [await mkModel({ noPrimary: true }), 'MODEL_NOT_AVAILABLE'],
     missing: [await mkModel({ file: { status: 'MISSING' } }), 'MODEL_NOT_AVAILABLE'], errored: [await mkModel({ file: { status: 'ERROR' } }), 'MODEL_NOT_AVAILABLE'],
     restricted: [await mkModel({ file: { status: 'RESTRICTED' } }), 'MODEL_DOWNLOAD_RESTRICTED'], noDownload: [await mkModel({ file: { canDownload: false } }), 'MODEL_DOWNLOAD_RESTRICTED'],
+    goneFromDrive: [await mkModel(), 'MODEL_NOT_AVAILABLE'],
   };
+  await pool.query('update models set missing_scans = 1 where id = $1', [cases.goneFromDrive[0].id]); // quet FULL khong con thay file tren Drive
   for (const [name, [m, expected]] of Object.entries(cases)) {
     const r = await createSession(m.id, dev.token);
     assert.equal(r.status, 409, name); assert.equal(await code(r), expected, name);

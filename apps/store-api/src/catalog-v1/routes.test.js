@@ -321,3 +321,19 @@ test('models carry the Drive modified time as modifiedAt (for Newest/Oldest sort
     assert.ok(legacy.every(m => m.modifiedAt === undefined), 'the Models-only contract is unchanged for old plugins');
   } finally { await s.close(); }
 });
+
+test('a model gone from Drive (missing_scans > 0) leaves the catalog, previews and category counts; it returns when the file is back', { skip }, async () => {
+  const s = await startServer();
+  try {
+    await addModel('Kept', 'Furniture / Desk'); const gone = await addModel('Gone', 'Furniture / Desk');
+    await pool.query('update models set missing_scans = 1 where id = $1', [gone.id]); await bump();
+    const names = async () => (await (await fetch(`${s.base}/api/v1/catalog`)).json()).models.map(m => m.name).sort();
+    assert.deepEqual(await names(), ['Kept']);
+    const prev = await (await fetch(`${s.base}/api/v1/previews/manifest`)).json();
+    assert.ok(prev.previews.every(p => p.modelId !== gone.id));
+    const cats = await (await fetch(`${s.base}/api/v1/categories`)).json();
+    assert.equal(cats.find(c => c.fullPath === 'Furniture / Desk').modelCount, 1);
+    await pool.query('update models set missing_scans = 0 where id = $1', [gone.id]); await bump();
+    assert.deepEqual(await names(), ['Gone', 'Kept']);
+  } finally { await s.close(); }
+});
