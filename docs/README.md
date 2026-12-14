@@ -12,5 +12,6 @@ Cách chạy: [`../apps/README.md`](../apps/README.md). Build plugin + installer
 | [`p6-runbook.md`](p6-runbook.md) | Triển khai VPS, backup/restore, rollback, nghiệm thu |
 | [`STATUS-v3.md`](STATUS-v3.md) | Đã làm tới đâu, việc chưa kiểm chứng, hướng giải quyết |
 | [`v3-implementation-plan.md`](v3-implementation-plan.md) | Plan gốc v3 và mục "Bàn giao" (D26) |
+| [`phase2-max-2026-2027.md`](phase2-max-2026-2027.md) | Phase 2 (plan): bản plugin cho Max 2026–2027 (.NET 8), 2 kênh build, 2 link tải |
 
 Tài liệu cũ (web store, R2, payOS, offline library, PoC…) đã gỡ ở D28.5; xem lại bằng `git show d7d24b3:docs/<tên-file>`.
